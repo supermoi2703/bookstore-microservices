@@ -1,0 +1,232 @@
+services:
+
+  # ── Database ─────────────────────────────────────────────────────────────
+  db:
+    image: mariadb:11
+    container_name: bookstore_db
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: root123456
+      MYSQL_CHARACTER_SET_SERVER: utf8mb4
+      MYSQL_COLLATION_SERVER: utf8mb4_unicode_ci
+    ports:
+      - "3307:3306"          # expose on 3307 to avoid conflict with local MySQL
+    volumes:
+      - db_data:/var/lib/mysql
+      - ./create_databases.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  # ── Core Services ─────────────────────────────────────────────────────────
+  book:
+    build: ./book-service
+    container_name: book_service
+    restart: always
+    ports:
+      - "8001:8000"
+    environment:
+      DB_HOST: db
+      DB_PASSWORD: root123456
+    depends_on:
+      db:
+        condition: service_healthy
+
+  cart:
+    build: ./cart-service
+    container_name: cart_service
+    restart: always
+    ports:
+      - "8002:8000"
+    environment:
+      DB_HOST: db
+      DB_PASSWORD: root123456
+    depends_on:
+      db:
+        condition: service_healthy
+
+  customer:
+    build: ./customer-service
+    container_name: customer_service
+    restart: always
+    ports:
+      - "8003:8000"
+    environment:
+      DB_HOST: db
+      DB_PASSWORD: root123456
+      CART_SERVICE_URL: http://cart:8000
+    depends_on:
+      db:
+        condition: service_healthy
+      cart:
+        condition: service_started
+
+  order:
+    build: ./order-service
+    container_name: order_service
+    restart: always
+    ports:
+      - "8004:8000"
+    environment:
+      DB_HOST: db
+      DB_PASSWORD: root123456
+      CART_SERVICE_URL: http://cart:8000
+      PAY_SERVICE_URL:  http://pay:8000
+      SHIP_SERVICE_URL: http://ship:8000
+    depends_on:
+      db:
+        condition: service_healthy
+      cart:
+        condition: service_started
+      pay:
+        condition: service_started
+      ship:
+        condition: service_started
+
+  pay:
+    build: ./pay-service
+    container_name: pay_service
+    restart: always
+    ports:
+      - "8005:8000"
+    environment:
+      DB_HOST: db
+      DB_PASSWORD: root123456
+    depends_on:
+      db:
+        condition: service_healthy
+
+  ship:
+    build: ./ship-service
+    container_name: ship_service
+    restart: always
+    ports:
+      - "8006:8000"
+    environment:
+      DB_HOST: db
+      DB_PASSWORD: root123456
+    depends_on:
+      db:
+        condition: service_healthy
+
+  review:
+    build: ./comment-rate-service
+    container_name: review_service
+    restart: always
+    ports:
+      - "8007:8000"
+    environment:
+      DB_HOST: db
+      DB_PASSWORD: root123456
+    depends_on:
+      db:
+        condition: service_healthy
+
+  staff:
+    build: ./staff-service
+    container_name: staff_service
+    restart: always
+    ports:
+      - "8008:8000"
+    environment:
+      DB_HOST: db
+      DB_PASSWORD: root123456
+      BOOK_SERVICE_URL: http://book:8000
+    depends_on:
+      db:
+        condition: service_healthy
+      book:
+        condition: service_started
+
+  manager:
+    build: ./manager-service
+    container_name: manager_service
+    restart: always
+    ports:
+      - "8009:8000"
+    environment:
+      DB_HOST: db
+      DB_PASSWORD: root123456
+      BOOK_SERVICE_URL:     http://book:8000
+      CART_SERVICE_URL:     http://cart:8000
+      CUSTOMER_SERVICE_URL: http://customer:8000
+      ORDER_SERVICE_URL:    http://order:8000
+      PAY_SERVICE_URL:      http://pay:8000
+      SHIP_SERVICE_URL:     http://ship:8000
+      REVIEW_SERVICE_URL:   http://review:8000
+      STAFF_SERVICE_URL:    http://staff:8000
+    depends_on:
+      db:
+        condition: service_healthy
+
+  catalog:
+    build: ./catalog-service
+    container_name: catalog_service
+    restart: always
+    ports:
+      - "8010:8000"
+    environment:
+      DB_HOST: db
+      DB_PASSWORD: root123456
+      BOOK_SERVICE_URL:   http://book:8000
+      REVIEW_SERVICE_URL: http://review:8000
+    depends_on:
+      db:
+        condition: service_healthy
+      book:
+        condition: service_started
+      review:
+        condition: service_started
+
+  recommender:
+    build: ./recommender-ai-service
+    container_name: recommender_service
+    restart: always
+    ports:
+      - "8011:8000"
+    environment:
+      DB_HOST: db
+      DB_PASSWORD: root123456
+      BOOK_SERVICE_URL:   http://book:8000
+      ORDER_SERVICE_URL:  http://order:8000
+      REVIEW_SERVICE_URL: http://review:8000
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # ── API Gateway ──────────────────────────────────────────────────────────
+  gateway:
+    build: ./gateway
+    container_name: api_gateway
+    restart: always
+    ports:
+      - "8000:8000"
+    environment:
+      CUSTOMER_SERVICE_URL:    http://customer:8000
+      BOOK_SERVICE_URL:        http://book:8000
+      CART_SERVICE_URL:        http://cart:8000
+      ORDER_SERVICE_URL:       http://order:8000
+      PAY_SERVICE_URL:         http://pay:8000
+      SHIP_SERVICE_URL:        http://ship:8000
+      REVIEW_SERVICE_URL:      http://review:8000
+      STAFF_SERVICE_URL:       http://staff:8000
+      MANAGER_SERVICE_URL:     http://manager:8000
+      CATALOG_SERVICE_URL:     http://catalog:8000
+      RECOMMENDER_SERVICE_URL: http://recommender:8000
+    depends_on:
+      - customer
+      - book
+      - cart
+      - order
+      - pay
+      - ship
+      - review
+      - staff
+      - manager
+      - catalog
+      - recommender
+
+volumes:
+  db_data:

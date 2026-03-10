@@ -1,0 +1,214 @@
+{% extends 'store/base.html' %}
+{% block title %}{{ book.title }} - BookStore{% endblock %}
+
+{% block content %}
+<nav aria-label="breadcrumb" class="mb-4">
+    <ol class="breadcrumb">
+        <li class="breadcrumb-item"><a href="{% url 'index' %}">Home</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'books' %}">Books</a></li>
+        <li class="breadcrumb-item active">{{ book.title }}</li>
+    </ol>
+</nav>
+
+<div class="row">
+    <div class="col-md-3 text-center mb-4">
+        {% if book.cover_image %}
+        <img src="{{ book.cover_image }}" class="img-fluid rounded shadow" alt="{{ book.title }}" style="max-height:350px;">
+        {% else %}
+        <div class="bg-secondary rounded d-flex align-items-center justify-content-center shadow" style="height:300px;">
+            <i class="fas fa-book fa-6x text-white"></i>
+        </div>
+        {% endif %}
+    </div>
+    <div class="col-md-9">
+        <h1 class="fw-bold">{{ book.title }}</h1>
+        <p class="text-muted fs-5 mb-1"><i class="fas fa-user-edit me-2"></i>{{ book.author }}</p>
+
+        {% if book.category_name %}
+        <span class="badge bg-primary mb-3">{{ book.category_name }}</span>
+        {% endif %}
+
+        <div class="row g-3 mb-4">
+            <div class="col-auto">
+                <div class="card bg-light">
+                    <div class="card-body py-2 px-3">
+                        <small class="text-muted d-block">Price</small>
+                        <strong class="text-danger fs-4">{{ book.price|floatformat:0 }} VNĐ</strong>
+                    </div>
+                </div>
+            </div>
+            <div class="col-auto">
+                <div class="card bg-light">
+                    <div class="card-body py-2 px-3">
+                        <small class="text-muted d-block">Stock</small>
+                        {% if book.stock > 0 %}
+                        <strong class="text-success fs-5">{{ book.stock }} available</strong>
+                        {% else %}
+                        <strong class="text-danger fs-5">Out of stock</strong>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+            {% if book.published_year %}
+            <div class="col-auto">
+                <div class="card bg-light">
+                    <div class="card-body py-2 px-3">
+                        <small class="text-muted d-block">Published</small>
+                        <strong class="fs-5">{{ book.published_year }}</strong>
+                    </div>
+                </div>
+            </div>
+            {% endif %}
+            {% if book.publisher %}
+            <div class="col-auto">
+                <div class="card bg-light">
+                    <div class="card-body py-2 px-3">
+                        <small class="text-muted d-block">Publisher</small>
+                        <strong class="fs-6">{{ book.publisher }}</strong>
+                    </div>
+                </div>
+            </div>
+            {% endif %}
+        </div>
+
+        {% if book.description %}
+        <div class="mb-4">
+            <h5><i class="fas fa-info-circle me-2"></i>Description</h5>
+            <p class="text-muted">{{ book.description }}</p>
+        </div>
+        {% endif %}
+
+        {% if book.stock > 0 %}
+            {% if customer %}
+            <form method="post" action="{% url 'add_to_cart' book.id %}" class="d-flex align-items-center gap-3">
+                {% csrf_token %}
+                <div class="input-group" style="max-width:140px;">
+                    <span class="input-group-text">Qty</span>
+                    <input type="number" name="quantity" class="form-control" value="1" min="1" max="{{ book.stock }}">
+                </div>
+                <button type="submit" class="btn btn-primary btn-lg">
+                    <i class="fas fa-cart-plus me-2"></i>Add to Cart
+                </button>
+            </form>
+            {% else %}
+            <div class="alert alert-warning">
+                <i class="fas fa-lock me-2"></i>
+                Please <a href="{% url 'login' %}" class="alert-link">login</a> to add books to cart.
+            </div>
+            {% endif %}
+        {% else %}
+        <button class="btn btn-secondary btn-lg" disabled>
+            <i class="fas fa-times-circle me-2"></i>Out of Stock
+        </button>
+        {% endif %}
+
+        <div class="mt-3">
+            <a href="{% url 'books' %}" class="btn btn-outline-secondary">
+                <i class="fas fa-arrow-left me-2"></i>Back to Books
+            </a>
+            {% if customer %}
+            <a href="{% url 'checkout' %}" class="btn btn-success ms-2">
+                <i class="fas fa-credit-card me-1"></i>Checkout
+            </a>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- ── Reviews Section ── -->
+<hr class="my-5">
+<div class="row g-4">
+  <div class="col-lg-7">
+    <h4><i class="fas fa-star me-2 text-warning"></i>Customer Reviews
+      {% if avg_rating %}
+      <span class="fs-6 text-muted fw-normal ms-2">{{ avg_rating }}★ avg ({{ reviews|length }} review{{ reviews|length|pluralize }})</span>
+      {% endif %}
+    </h4>
+
+    {% if reviews %}
+      {% for r in reviews %}
+      <div class="card mb-3 shadow-sm">
+        <div class="card-body">
+          <div class="d-flex justify-content-between">
+            <strong>{{ r.customer_name }}</strong>
+            <span class="text-warning">
+              {% for i in "12345" %}
+                <i class="fas fa-star{% if forloop.counter > r.rating %} text-muted{% endif %} fa-sm"></i>
+              {% endfor %}
+            </span>
+          </div>
+          {% if r.comment %}<p class="mb-0 mt-1 text-muted">{{ r.comment }}</p>{% endif %}
+          <small class="text-muted">{{ r.created_at|date:"d/m/Y" }}</small>
+        </div>
+      </div>
+      {% endfor %}
+    {% else %}
+      <p class="text-muted">No reviews yet. Be the first to review!</p>
+    {% endif %}
+  </div>
+
+  <!-- Write a review -->
+  <div class="col-lg-5">
+    {% if customer %}
+    <div class="card shadow-sm">
+      <div class="card-header bg-white fw-bold"><i class="fas fa-pencil-alt me-2"></i>Write a Review</div>
+      <div class="card-body">
+        <form method="post" action="{% url 'add_review' book.id %}">
+          {% csrf_token %}
+          <div class="mb-3">
+            <label class="form-label">Rating</label>
+            <select name="rating" class="form-select">
+              <option value="5">★★★★★ Excellent</option>
+              <option value="4">★★★★☆ Good</option>
+              <option value="3">★★★☆☆ Average</option>
+              <option value="2">★★☆☆☆ Poor</option>
+              <option value="1">★☆☆☆☆ Terrible</option>
+            </select>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Comment (optional)</label>
+            <textarea name="comment" class="form-control" rows="3" placeholder="Share your thoughts..."></textarea>
+          </div>
+          <button type="submit" class="btn btn-warning w-100">
+            <i class="fas fa-paper-plane me-1"></i>Submit Review
+          </button>
+        </form>
+      </div>
+    </div>
+    {% else %}
+    <div class="alert alert-info">
+      <i class="fas fa-info-circle me-2"></i>
+      <a href="{% url 'login' %}">Login</a> to leave a review.
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+<!-- ── Similar Books ── -->
+{% if similar %}
+<hr class="my-5">
+<h4><i class="fas fa-layer-group me-2 text-primary"></i>Similar Books</h4>
+<div class="row row-cols-2 row-cols-sm-3 row-cols-md-4 row-cols-lg-6 g-3 mt-1">
+  {% for sb in similar %}
+  <div class="col">
+    <a href="{% url 'book_detail' sb.id %}" class="text-decoration-none">
+      <div class="card h-100 book-card shadow-sm">
+        {% if sb.cover_image %}
+        <img src="{{ sb.cover_image }}" class="card-img-top" style="height:130px;object-fit:cover;" alt="{{ sb.title }}">
+        {% else %}
+        <div style="height:130px;background:linear-gradient(135deg,#667eea,#764ba2);" class="d-flex align-items-center justify-content-center">
+          <i class="fas fa-book fa-2x text-white"></i>
+        </div>
+        {% endif %}
+        <div class="card-body p-2">
+          <p class="mb-0 small fw-semibold text-dark" style="font-size:.8rem;line-height:1.2;">{{ sb.title|truncatechars:40 }}</p>
+          <p class="mb-0 text-danger small fw-bold">{{ sb.price|floatformat:0 }}₫</p>
+        </div>
+      </div>
+    </a>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+
+{% endblock %}
